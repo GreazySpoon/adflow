@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>AdFlow AI Manager</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #6c5ce7;
+            --sidebar-width: 250px;
+            --bg: #f4f7f6;
+        }
+
+        body {
+            display: flex;
+            background: var(--bg);
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: var(--sidebar-width);
+            background: white;
+            height: 100vh;
+            position: fixed;
+            border-right: 1px solid #eee;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+        }
+
+        .brand {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: var(--primary);
+            margin-bottom: 2rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .nav-btn {
+            border: none;
+            background: none;
+            text-align: left;
+            padding: 12px 15px;
+            width: 100%;
+            border-radius: 10px;
+            color: #636e72;
+            font-weight: 600;
+            margin-bottom: 5px;
+            transition: 0.2s;
+        }
+
+        .nav-btn:hover {
+            background: #f0f0f0;
+            color: #2d3436;
+        }
+
+        .nav-btn.active {
+            background: rgba(108, 92, 231, 0.1);
+            color: var(--primary);
+        }
+
+        /* Main Content */
+        .main-content {
+            margin-left: var(--sidebar-width);
+            width: calc(100% - var(--sidebar-width));
+            padding: 40px;
+        }
+
+        /* Views */
+        .view-section {
+            display: none;
+            animation: fadeIn 0.3s;
+        }
+
+        .view-section.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(5px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Cards */
+        .card-custom {
+            background: white;
+            border-radius: 16px;
+            border: none;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+            padding: 25px;
+            margin-bottom: 20px;
+        }
+
+        .project-card {
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .project-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+
+        .thumb-img {
+            height: 150px;
+            width: 100%;
+            object-fit: cover;
+            border-radius: 8px;
+            background: #eee;
+            margin-bottom: 10px;
+        }
+
+        /* Tables */
+        .table-custom th {
+            font-weight: 600;
+            color: #b2bec3;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .badge-default {
+            background: #ffeaa7;
+            color: #d63031;
+            font-size: 0.7rem;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="brand"><i class="fa-solid fa-bolt"></i> AdFlow</div>
+        <button class="nav-btn active" onclick="switchView('studio')"><i
+                class="fa-solid fa-wand-magic-sparkles me-2"></i> Studio</button>
+        <button class="nav-btn" onclick="switchView('library')"><i class="fa-solid fa-folder-open me-2"></i>
+            Library</button>
+        <button class="nav-btn" onclick="switchView('settings')"><i class="fa-solid fa-sliders me-2"></i>
+            Settings</button>
+    </div>
+
+    <!-- Main -->
+    <div class="main-content">
+
+        <!-- VIEW 1: STUDIO (Creation) -->
+        <div id="view-studio" class="view-section active">
+            <h2 class="fw-bold mb-4">Create Campaign</h2>
+            <div class="card-custom">
+                <div class="row">
+                    <div class="col-md-8">
+                        <label class="form-label">Project Name</label>
+                        <input type="text" id="new-project-name" class="form-control mb-3"
+                            placeholder="e.g. Cyberpunk Coffee">
+                        <label class="form-label">Concept Prompt</label>
+                        <textarea id="new-project-prompt" class="form-control mb-3" rows="3"></textarea>
+                        <button onclick="startGeneration()" class="btn btn-primary w-100">Start Generation
+                            Workflow</button>
+                    </div>
+                    <div class="col-md-4 bg-light rounded d-flex align-items-center justify-content-center">
+                        <p class="text-muted small">Preview Area</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW 2: LIBRARY (Projects) -->
+        <div id="view-library" class="view-section">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2 class="fw-bold">Your Projects</h2>
+                <button onclick="loadProjects()" class="btn btn-sm btn-outline-secondary"><i
+                        class="fa-solid fa-rotate"></i></button>
+            </div>
+            <div class="row" id="projects-grid">
+                <!-- JS inserts projects here -->
+            </div>
+        </div>
+
+        <!-- VIEW 3: SETTINGS (Keys & Models) -->
+        <div id="view-settings" class="view-section">
+            <h2 class="fw-bold mb-4">System Configuration</h2>
+
+            <!-- API Key -->
+            <div class="card-custom">
+                <h5 class="fw-bold mb-3">Gemini API Key</h5>
+                <div class="input-group">
+                    <input type="password" id="api-key-input" class="form-control" placeholder="sk-...">
+                    <button onclick="saveKey()" class="btn btn-dark">Save Key</button>
+                </div>
+                <small class="text-muted">Key is stored locally in your DB. Environment variable is used as
+                    fallback.</small>
+            </div>
+
+            <!-- Models List -->
+            <div class="card-custom">
+                <h5 class="fw-bold mb-3">AI Models</h5>
+                <table class="table table-custom">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>ID</th>
+                            <th>Type</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="models-table"></tbody>
+                </table>
+
+                <hr>
+                <h6 class="fw-bold mt-4">Add Custom Model</h6>
+                <div class="row g-2">
+                    <div class="col-md-3"><input type="text" id="m-name" class="form-control"
+                            placeholder="Name (e.g. Veo 3)"></div>
+                    <div class="col-md-4"><input type="text" id="m-id" class="form-control" placeholder="API ID"></div>
+                    <div class="col-md-3">
+                        <select id="m-type" class="form-select">
+                            <option value="IMAGE">Image</option>
+                            <option value="VIDEO">Video</option>
+                            <option value="TEXT">Text</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2"><button onclick="addModel()" class="btn btn-success w-100">Add</button></div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- Navigation ---
+        function switchView(viewName) {
+            document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+
+            document.getElementById(`view-${viewName}`).classList.add('active');
+            event.target.closest('button').classList.add('active'); // simplistic highlighting
+
+            if (viewName === 'library') loadProjects();
+            if (viewName === 'settings') loadSettings();
+        }
+
+        const getCookie = (name) => { let v = document.cookie.match('(^|;) ?' + name + '=([^;]*)(;|$)'); return v ? v[2] : null; };
+
+        // --- Settings Logic ---
+        async function loadSettings() {
+            let res = await fetch('/api/settings/get/');
+            let data = await res.json();
+            document.getElementById('api-key-input').value = data.api_key; // Masked
+
+            const tbody = document.getElementById('models-table');
+            tbody.innerHTML = '';
+            data.models.forEach(m => {
+                let delBtn = m.is_default
+                    ? `<span class="badge bg-secondary">Default</span>`
+                    : `<button onclick="deleteModel(${m.id})" class="btn btn-sm btn-danger"><i class="fa-solid fa-trash"></i></button>`;
+
+                tbody.innerHTML += `
+                <tr>
+                    <td>${m.name}</td>
+                    <td class="text-monospace small">${m.api_identifier}</td>
+                    <td><span class="badge bg-light text-dark border">${m.model_type}</span></td>
+                    <td>${delBtn}</td>
+                </tr>
+            `;
+            });
+        }
+
+        async function saveKey() {
+            let key = document.getElementById('api-key-input').value;
+            await fetch('/api/settings/key/', {
+                method: 'POST', headers: { 'X-CSRFToken': getCookie('csrftoken'), 'Content-Type': 'application/json' },
+                body: JSON.stringify({ key })
+            });
+            alert("Key Saved!");
+        }
+
+        async function addModel() {
+            let payload = {
+                name: document.getElementById('m-name').value,
+                api_id: document.getElementById('m-id').value,
+                type: document.getElementById('m-type').value
+            };
+            await fetch('/api/models/add/', {
+                method: 'POST', headers: { 'X-CSRFToken': getCookie('csrftoken'), 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            loadSettings();
+        }
+
+        async function deleteModel(id) {
+            if (!confirm("Remove this model config?")) return;
+            await fetch('/api/models/delete/', {
+                method: 'POST', headers: { 'X-CSRFToken': getCookie('csrftoken'), 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id })
+            });
+            loadSettings();
+        }
+
+        // --- Library Logic ---
+        async function loadProjects() {
+            let res = await fetch('/api/projects/list/');
+            let data = await res.json();
+            const grid = document.getElementById('projects-grid');
+            grid.innerHTML = '';
+
+            if (data.projects.length === 0) grid.innerHTML = '<p class="text-muted">No projects yet.</p>';
+
+            data.projects.forEach(p => {
+                let img = p.thumbnail ? `<img src="${p.thumbnail}" class="thumb-img">` : `<div class="thumb-img d-flex align-items-center justify-content-center">No Img</div>`;
+                grid.innerHTML += `
+                <div class="col-md-4">
+                    <div class="card-custom project-card">
+                        ${img}
+                        <div class="d-flex justify-content-between">
+                            <h5 class="fw-bold m-0">${p.name}</h5>
+                            <button onclick="deleteProject('${p.id}')" class="btn btn-sm text-danger"><i class="fa-solid fa-trash"></i></button>
+                        </div>
+                        <small class="text-muted">${p.date}</small>
+                    </div>
+                </div>
+            `;
+            });
+        }
+
+        async function deleteProject(id) {
+            if (!confirm("Delete project?")) return;
+            await fetch('/api/projects/delete/', {
+                method: 'POST', headers: { 'X-CSRFToken': getCookie('csrftoken'), 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id })
+            });
+            loadProjects();
+        }
+
+        // --- Studio Logic ---
+        function startGeneration() {
+            alert("This would connect to the Carousel UI we built in the previous step!");
+            // Logic to create project and switch to Carousel view...
+        }
+
+    </script>
+</body>
+
+</html>

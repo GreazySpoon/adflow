@@ -1,0 +1,20 @@
+version: '3.8'
+
+services:
+  adflow:
+    build: .
+    container_name: adflow_studio
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      # Persist generated videos and images to your local folder
+      - ./media:/app/media
+      # Persist the database so you don't lose projects on restart
+      - ./db.sqlite3:/app/db.sqlite3
+    env_file:
+      - .env
+    # Overriding the Dockerfile CMD to use runserver.
+    # This is required for local use so Django serves the generated 
+    # media files (images/videos) without needing a separate Nginx container.
+    command: python manage.py runserver 0.0.0.0:8000

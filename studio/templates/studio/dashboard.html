@@ -1,0 +1,54 @@
+{% extends 'studio/base.html' %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="fw-bold">Your Campaigns</h2>
+</div>
+
+<div class="row">
+    {% for project in projects %}
+    <div class="col-md-4 mb-4">
+        <div class="card-custom h-100 shadow-sm border-0">
+            <!-- Thumbnail Area -->
+            <div
+                style="height: 200px; background: #f8f9fa; display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative;">
+                {% if project.thumbnail_url %}
+                <img src="{{ project.thumbnail_url }}" style="width: 100%; height: 100%; object-fit: cover;">
+                {% else %}
+                <i class="fa-solid fa-image fa-3x text-muted"></i>
+                {% endif %}
+                <span class="badge bg-dark position-absolute top-0 end-0 m-2">${{ project.total_cost }}</span>
+            </div>
+
+            <!-- Card Body -->
+            <div class="p-4">
+                <h5 class="fw-bold text-truncate">{{ project.name }}</h5>
+                <p class="text-muted small mb-3">
+                    {{ project.created_at|date:"M d, Y" }} •
+                    <span class="badge bg-secondary text-light">{{ project.status|title }}</span>
+                </p>
+
+                <div class="d-grid gap-2">
+                    <a href="{% url 'project_console' project.id %}" class="btn btn-outline-primary">
+                        <i class="fa-solid fa-sliders me-2"></i>Open Console
+                    </a>
+                    <a href="{% url 'delete_project' project.id %}" class="btn btn-sm btn-outline-danger"
+                        onclick="return confirm('Delete this project?')">
+                        <i class="fa-solid fa-trash me-2"></i>Delete
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12 text-center py-5">
+        <div class="text-muted mb-4">
+            <i class="fa-solid fa-folder-open fa-4x mb-3"></i>
+            <h4>No campaigns yet.</h4>
+        </div>
+        <a href="{% url 'editor_new' %}" class="btn btn-primary-grad px-4 py-2">
+            <i class="fa-solid fa-plus me-2"></i>Create First Project
+        </a>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,53 @@
+{% extends 'studio/base.html' %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold">{{ project.name }} <span class="text-muted fw-light">Gallery</span></h2>
+        <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary btn-sm">&larr; Back to Dashboard</a>
+    </div>
+    <div>
+        <span class="badge bg-warning text-dark fs-6">Cost: ${{ project.total_cost }}</span>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12 mb-4">
+        <h4 class="border-bottom pb-2">Videos</h4>
+        <div class="row">
+            {% for vid in project.videos.all %}
+            <div class="col-md-4 mb-3">
+                <div class="card shadow-sm border-0">
+                    <video src="{{ vid.video_file.url }}" controls class="card-img-top"></video>
+                    <div class="card-body">
+                        <small class="text-muted">{{ vid.prompt_used|truncatechars:30 }}</small>
+                        <br>
+                        <span class="badge bg-light text-dark">${{ vid.cost }}</span>
+                    </div>
+                </div>
+            </div>
+            {% empty %}
+            <p class="text-muted ms-3">No videos generated yet.</p>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="col-12">
+        <h4 class="border-bottom pb-2">Images</h4>
+        <div class="row">
+            {% for img in project.assets.all %}
+            <div class="col-md-3 mb-3">
+                <div class="card shadow-sm border-0">
+                    <img src="{{ img.image_file.url }}" class="card-img-top" onclick="window.open(this.src)">
+                    <div class="card-body">
+                        <span class="badge bg-secondary">{{ img.asset_type }}</span>
+                        <span class="badge bg-light text-dark float-end">${{ img.cost }}</span>
+                    </div>
+                </div>
+            </div>
+            {% empty %}
+            <p class="text-muted ms-3">No images generated yet.</p>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

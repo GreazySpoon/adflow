@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+
+# Environment variables (Never bake secrets into the image)
+.env
+
+# Git
+.git/
+.gitignore
+
+# Data & Media (Should be mounted as volumes)
+db.sqlite3
+media/
+static/
+
+# OS
+.DS_Store

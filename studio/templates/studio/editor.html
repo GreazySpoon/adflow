@@ -1,0 +1,102 @@
+{% extends 'studio/base.html' %}
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8 col-md-10">
+
+        <div class="card-custom p-5 border-0 shadow-lg">
+            <div class="text-center mb-5">
+                <h1 class="fw-bold display-6">New Campaign</h1>
+                <p class="text-muted">Start by visualizing your core concept.</p>
+            </div>
+
+            <!-- FORM -->
+            <div class="mb-4">
+                <label class="form-label fw-bold small text-uppercase text-muted">Project Name</label>
+                <input type="text" id="p-name" class="form-control form-control-lg"
+                    placeholder="e.g. Summer Launch 2025">
+            </div>
+
+            <div class="row g-3 mb-4">
+                <div class="col-md-6">
+                    <label class="form-label fw-bold small text-uppercase text-muted">Aspect Ratio</label>
+                    <select id="p-ar" class="form-select">
+                        <option value="9:16">9:16 (Portrait / Story)</option>
+                        <option value="16:9">16:9 (Landscape / YouTube)</option>
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-bold small text-uppercase text-muted">Generation Model</label>
+                    <select id="model-img" class="form-select">
+                        {% for m in models.images %}
+                        <option value="{{ m.id }}" {% if m.is_default %}selected{% endif %}>
+                            {{ m.name }} (Out: ${{ m.output_cost }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label fw-bold small text-uppercase text-muted">Concept Prompt</label>
+                <textarea id="p-prompt" class="form-control" rows="4"
+                    placeholder="Describe the scene, lighting, and mood..."></textarea>
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label fw-bold small text-uppercase text-muted">Reference Image (Optional)</label>
+                <input type="file" id="p-ref-img" class="form-control">
+                <div class="form-text">Upload a style reference or layout guide.</div>
+            </div>
+
+            <button id="btn-create" onclick="createProject()" class="btn btn-primary-grad w-100 py-3 fw-bold shadow-sm">
+                <i class="fa-solid fa-wand-magic-sparkles me-2"></i>Generate & Enter Console
+            </button>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    const getCookie = (name) => { let v = document.cookie.match('(^|;) ?' + name + '=([^;]*)(;|$)'); return v ? v[2] : null; };
+
+    async function createProject() {
+        const btn = document.getElementById('btn-create');
+        const originalText = btn.innerHTML;
+        btn.innerHTML = '<div class="spinner-border spinner-border-sm me-2"></div> Generating...';
+        btn.disabled = true;
+
+        try {
+            let fd = new FormData();
+            fd.append('name', document.getElementById('p-name').value);
+            fd.append('prompt', document.getElementById('p-prompt').value);
+            fd.append('aspect_ratio', document.getElementById('p-ar').value);
+            fd.append('model_db_id', document.getElementById('model-img').value);
+
+            let refFile = document.getElementById('p-ref-img').files[0];
+            if (refFile) fd.append('reference_image', refFile);
+
+            let res = await fetch("{% url 'api_concept' %}", {
+                method: 'POST',
+                headers: { 'X-CSRFToken': getCookie('csrftoken') },
+                body: fd
+            });
+
+            let data = await res.json();
+
+            if (data.status === 'success') {
+                // Redirect to the Console
+                window.location.href = "/project/" + data.project_id + "/";
+            } else {
+                alert("Error: " + data.error);
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            }
+        } catch (e) {
+            console.error(e);
+            alert("Network Error");
+            btn.innerHTML = originalText;
+            btn.disabled = false;
+        }
+    }
+</script>
+{% endblock %}

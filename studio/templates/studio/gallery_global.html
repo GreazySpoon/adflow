@@ -1,0 +1,81 @@
+{% extends 'studio/base.html' %}
+{% block content %}
+<div class="container">
+    <div class="d-flex justify-content-between align-items-end mb-5 border-bottom pb-4">
+        <div>
+            <h1 class="fw-bold display-6 mb-0"><i class="fa-solid fa-photo-film me-3 text-primary"></i>Studio Gallery
+            </h1>
+            <p class="text-muted mb-0 mt-2">Global Asset View</p>
+        </div>
+        <div class="text-end bg-white p-3 rounded shadow-sm border">
+            <h4 class="fw-bold mb-0 text-success">${{ total_spend|floatformat:2 }}</h4>
+            <small class="text-muted text-uppercase fw-bold" style="font-size: 0.7rem;">Total Spend</small>
+        </div>
+    </div>
+
+    <!-- TABS -->
+    <ul class="nav nav-pills mb-4 gap-2" id="pills-tab" role="tablist">
+        <li class="nav-item"><button class="nav-link active rounded-pill px-4" id="pills-vid-tab" data-bs-toggle="pill"
+                data-bs-target="#pills-vid">Videos</button></li>
+        <li class="nav-item"><button class="nav-link rounded-pill px-4" id="pills-img-tab" data-bs-toggle="pill"
+                data-bs-target="#pills-img">Images</button></li>
+    </ul>
+
+    <div class="tab-content" id="pills-tabContent">
+        <!-- VIDEOS GRID -->
+        <div class="tab-pane fade show active" id="pills-vid">
+            <div class="row g-4">
+                {% for vid in videos %}
+                {% if vid.video_file %}
+                <div class="col-lg-3 col-md-4 col-sm-6">
+                    <div class="card h-100 border-0 shadow-sm overflow-hidden">
+                        <div class="ratio ratio-9x16 bg-black">
+                            <video src="{{ vid.video_file.url }}" controls
+                                style="object-fit: cover; width: 100%; height: 100%;"></video>
+                        </div>
+                        <div class="card-body p-3">
+                            <h6 class="fw-bold mb-1 text-truncate">{{ vid.project.name }}</h6>
+                            <div class="d-flex justify-content-between align-items-center mt-2">
+                                <span class="badge bg-light text-dark border">{{ vid.duration_seconds }}s</span>
+                                <span class="fw-bold text-success small">${{ vid.cost }}</span>
+                            </div>
+                            <a href="{% url 'project_console' vid.project.id %}"
+                                class="btn btn-outline-secondary btn-sm w-100 mt-2">Open Project</a>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+                {% empty %}
+                <div class="col-12 text-center text-muted py-5">No videos found.</div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- IMAGES GRID -->
+        <div class="tab-pane fade" id="pills-img">
+            <div class="row g-3">
+                {% for img in assets %}
+                {% if img.image_file %}
+                <div class="col-lg-2 col-md-3 col-6">
+                    <div class="position-relative group-hover-container">
+                        <img src="{{ img.image_file.url }}" class="w-100 rounded shadow-sm" style="cursor: pointer;"
+                            onclick="window.open(this.src)">
+                        <div class="position-absolute bottom-0 start-0 w-100 p-2 bg-gradient-dark text-white rounded-bottom small"
+                            style="background: rgba(0,0,0,0.7);">
+                            <div class="fw-bold text-truncate">{{ img.project.name }}</div>
+                            <div class="d-flex justify-content-between">
+                                <span>{{ img.get_asset_type_display }}</span>
+                                <span>${{ img.cost }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+                {% empty %}
+                <div class="col-12 text-center text-muted py-5">No images found.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

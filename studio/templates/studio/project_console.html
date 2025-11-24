@@ -1,0 +1,624 @@
+{% extends 'studio/base.html' %}
+{% block content %}
+<style>
+    /* --- ASSET PICKER STYLES --- */
+    .asset-picker-body {
+        max-height: 60vh;
+        overflow-y: auto;
+        background-color: #f8f9fa;
+        padding: 1rem;
+    }
+
+    .asset-section-title {
+        position: sticky;
+        top: 0;
+        background: #f8f9fa;
+        z-index: 10;
+        padding: 10px 0 5px 0;
+        border-bottom: 1px solid #dee2e6;
+        margin-bottom: 10px;
+        font-weight: 700;
+        color: #6c757d;
+        font-size: 0.85rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .asset-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+        gap: 12px;
+        margin-bottom: 20px;
+    }
+
+    .asset-card {
+        position: relative;
+        border-radius: 8px;
+        overflow: hidden;
+        background: white;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        cursor: pointer;
+        transition: all 0.2s ease;
+        border: 2px solid transparent;
+        aspect-ratio: 9/16;
+        /* Default portrait look */
+    }
+
+    .asset-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+    }
+
+    .asset-card.selected {
+        border-color: #198754;
+        box-shadow: 0 0 0 3px rgba(25, 135, 84, 0.2);
+    }
+
+    .asset-card.selected::after {
+        content: "\f00c";
+        font-family: "Font Awesome 6 Free";
+        font-weight: 900;
+        position: absolute;
+        top: 6px;
+        right: 6px;
+        background: #198754;
+        color: white;
+        border-radius: 50%;
+        width: 22px;
+        height: 22px;
+        font-size: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 20;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+    }
+
+    .asset-media {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+    }
+
+    .asset-badge {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        background: linear-gradient(to top, rgba(0, 0, 0, 0.8), transparent);
+        color: white;
+        font-size: 0.65rem;
+        padding: 15px 6px 4px 6px;
+        font-weight: 600;
+    }
+
+    /* Specific aspect ratio tweaks for grid */
+    .asset-card.landscape {
+        aspect-ratio: 16/9;
+    }
+</style>
+
+<div class="container-fluid px-4 pb-5">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold mb-0">{{ project.name }}</h2>
+            <div class="mt-2">
+                <span class="badge bg-secondary">{{ project.aspect_ratio }}</span>
+                <span class="badge bg-warning text-dark">${{ project.total_cost }}</span>
+            </div>
+        </div>
+        <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary">Back</a>
+    </div>
+
+    <div class="row g-4">
+        <!-- COL 1: ASSETS & BRANDING -->
+        <div class="col-lg-4">
+            <!-- Concept -->
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-white fw-bold">1. Concept Generation</div>
+                <div class="card-body">
+                    <textarea id="p-prompt" class="form-control mb-2" rows="3"
+                        placeholder="Describe your idea...">{{ project.concept_prompt }}</textarea>
+                    <input type="file" id="p-ref-img" class="form-control form-control-sm mb-2">
+                    <div class="input-group">
+                        <select id="model-img" class="form-select">
+                            {% for m in models.images %}
+                            <option value="{{ m.id }}">{{ m.name }}</option>
+                            {% endfor %}
+                        </select>
+                        <button id="btn-concept" onclick="runConcept()" class="btn btn-dark">Generate</button>
+                    </div>
+
+                    <!-- Mini Preview Strip -->
+                    <div class="mt-3 d-flex gap-2 overflow-auto pb-2">
+                        {% for img in concepts %}
+                        {% if img.image_file %}
+                        <div class="flex-shrink-0 position-relative"
+                            style="width: 70px; height: 100px; cursor: pointer;"
+                            onclick="window.open('{{ img.image_file.url }}')">
+                            <img src="{{ img.image_file.url }}" class="w-100 h-100 rounded border object-fit-cover">
+                        </div>
+                        {% endif %}
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Branding -->
+            <div class="card shadow-sm">
+                <div class="card-header bg-white fw-bold">2. Brand Integration</div>
+                <div class="card-body">
+                    <div class="mb-2">
+                        <label class="small fw-bold text-muted">Logo</label>
+                        <div class="input-group input-group-sm">
+                            <input type="file" id="logo-file" class="form-control">
+                            <button onclick="uploadLogo()" class="btn btn-outline-secondary">Upload</button>
+                        </div>
+                    </div>
+
+                    <label class="small fw-bold text-muted">Target Image</label>
+                    <button class="btn btn-outline-primary btn-sm w-100 mb-2" onclick="openAssetPicker('blend')">
+                        <i class="fa-solid fa-images me-1"></i> Select from Project
+                    </button>
+                    <input type="hidden" id="blend-asset-id">
+                    <div id="blend-preview" class="small text-success fw-bold mb-2 text-center"></div>
+
+                    <label class="small fw-bold text-muted">Instruction</label>
+                    <input type="text" id="blend-pos" class="form-control mb-2" value="Bottom right corner">
+
+                    <div class="input-group">
+                        <select id="model-edit" class="form-select">
+                            {% for m in models.edits %}
+                            <option value="{{ m.id }}">{{ m.name }}</option>
+                            {% endfor %}
+                        </select>
+                        <button id="btn-blend" onclick="runBlend()" class="btn btn-dark">Blend</button>
+                    </div>
+
+                    <!-- Mini Preview Strip -->
+                    <div class="mt-3 d-flex gap-2 overflow-auto pb-2">
+                        {% for img in brandings %}
+                        {% if img.image_file %}
+                        <div class="flex-shrink-0" style="width: 70px; height: 100px; cursor: pointer;"
+                            onclick="window.open('{{ img.image_file.url }}')">
+                            <img src="{{ img.image_file.url }}"
+                                class="w-100 h-100 rounded border border-info object-fit-cover">
+                        </div>
+                        {% endif %}
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- COL 2: VIDEO -->
+        <div class="col-lg-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white fw-bold">3. Video Production</div>
+                <div class="card-body">
+                    <!-- TABS -->
+                    <ul class="nav nav-tabs mb-3 small" id="vidTab" role="tablist">
+                        <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab"
+                                data-bs-target="#tab-text" onclick="setVidMode('text')">Text</button></li>
+                        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-frames"
+                                onclick="setVidMode('frames')">Frames</button></li>
+                        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-ref"
+                                onclick="setVidMode('reference')">Ref</button></li>
+                    </ul>
+
+                    <input type="hidden" id="vid-mode" value="text">
+                    <textarea id="vid-prompt" class="form-control mb-3" rows="2"
+                        placeholder="Motion prompt (e.g., cinematic zoom)..."></textarea>
+
+                    <div class="tab-content mb-3">
+                        <!-- TEXT MODE -->
+                        <div class="tab-pane fade show active" id="tab-text">
+                            <button class="btn btn-outline-secondary btn-sm w-100 mb-2"
+                                onclick="openAssetPicker('start')">
+                                <i class="fa-solid fa-image me-1"></i> Optional Start Frame
+                            </button>
+                            <input type="hidden" id="vid-text-asset-id">
+                            <div id="vid-text-preview" class="small text-success text-center"></div>
+                        </div>
+
+                        <!-- FRAMES MODE -->
+                        <div class="tab-pane fade" id="tab-frames">
+                            <div class="row g-2">
+                                <div class="col-6">
+                                    <button class="btn btn-outline-primary btn-sm w-100"
+                                        onclick="openAssetPicker('start')">Start Frame*</button>
+                                    <input type="hidden" id="vid-start-id">
+                                    <div id="vid-start-preview" class="small text-success text-center mt-1"></div>
+                                </div>
+                                <div class="col-6">
+                                    <button class="btn btn-outline-secondary btn-sm w-100"
+                                        onclick="openAssetPicker('end')">End Frame</button>
+                                    <input type="hidden" id="vid-end-id">
+                                    <div id="vid-end-preview" class="small text-success text-center mt-1"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- REF MODE -->
+                        <div class="tab-pane fade" id="tab-ref">
+                            <button class="btn btn-outline-info btn-sm w-100 mb-2" onclick="openAssetPicker('ref')">
+                                <i class="fa-solid fa-layer-group me-1"></i> Select Reference Assets
+                            </button>
+                            <div id="vid-ref-list" class="small text-muted text-center"></div>
+                            <input type="hidden" id="vid-ref-ids">
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-4">
+                            <input type="number" id="vid-dur" class="form-control" value="5" min="4" max="8"
+                                placeholder="Sec">
+                        </div>
+                        <div class="col-8">
+                            <select id="model-vid" class="form-select">
+                                {% for m in models.videos %}
+                                <option value="{{ m.id }}">{{ m.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <button id="btn-video" onclick="runVideo()" class="btn btn-primary-grad w-100 mb-3">Generate
+                        Video</button>
+
+                    <!-- Video List -->
+                    <div style="max-height: 300px; overflow-y: auto;" class="d-grid gap-2">
+                        {% for vid in videos %}
+                        {% if vid.video_file %}
+                        <div class="border rounded overflow-hidden bg-light">
+                            <video src="{{ vid.video_file.url }}" controls class="w-100 d-block"
+                                style="max-height: 150px; background:black;"></video>
+                            <div class="p-2 small d-flex justify-content-between align-items-center">
+                                <span class="text-truncate" style="max-width: 150px;">{{ vid.prompt_used }}</span>
+                                <span class="badge bg-white text-dark border">${{ vid.cost }}</span>
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- COL 3: CHAT -->
+        <div class="col-lg-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white fw-bold">4. Copywriting Chat</div>
+                <div class="card-body d-flex flex-column" style="height: 600px;">
+                    <select id="model-text" class="form-select mb-3">
+                        {% for m in models.texts %}
+                        <option value="{{ m.id }}">{{ m.name }}</option>
+                        {% endfor %}
+                    </select>
+
+                    <div id="chat-box" class="flex-grow-1 border rounded p-3 mb-3 bg-light" style="overflow-y: auto;">
+                        {% for msg in chat_history %}
+                        <div class="mb-2 {% if msg.role == 'user' %}text-end{% endif %}">
+                            <span
+                                class="d-inline-block p-2 rounded {% if msg.role == 'user' %}bg-primary text-white{% else %}bg-white border{% endif %}"
+                                style="max-width: 85%; text-align: left;">
+                                {{ msg.text|linebreaksbr }}
+                            </span>
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    <!-- Attachments Preview -->
+                    <div id="chat-attachments" class="d-flex gap-2 mb-2 overflow-auto"
+                        style="height: 0px; transition: height 0.2s;"></div>
+                    <input type="hidden" id="chat-asset-ids">
+
+                    <div class="input-group">
+                        <button class="btn btn-outline-secondary" onclick="openAssetPicker('chat')"
+                            title="Attach Media">
+                            <i class="fa-solid fa-paperclip"></i>
+                        </button>
+                        <input type="text" id="chat-input" class="form-control" placeholder="Ask for post..."
+                            onkeypress="if(event.key==='Enter') sendChat()">
+                        <button onclick="sendChat()" class="btn btn-dark"><i
+                                class="fa-solid fa-paper-plane"></i></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- UNIFIED ASSET PICKER MODAL -->
+<div class="modal fade" id="assetModal" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold"><i class="fa-solid fa-photo-film me-2"></i>Project Media Library</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-0">
+
+                <!-- Upload Bar -->
+                <div class="p-3 bg-light border-bottom sticky-top">
+                    <div class="input-group">
+                        <input type="file" id="asset-upload-file" class="form-control">
+                        <button class="btn btn-primary" onclick="uploadNewAsset()">
+                            <i class="fa-solid fa-cloud-arrow-up me-2"></i>Upload New
+                        </button>
+                    </div>
+                </div>
+
+                <div class="asset-picker-body">
+
+                    <!-- 1. CONCEPT IMAGES -->
+                    {% if concepts %}
+                    <div class="asset-section-title">Generated Concepts</div>
+                    <div class="asset-grid">
+                        {% for img in concepts %}
+                        {% if img.image_file %}
+                        <div class="asset-card" data-id="{{ img.id }}" data-type="image"
+                            onclick="toggleAsset(this, '{{ img.id }}', '{{ img.image_file.url }}')">
+                            <img src="{{ img.image_file.url }}" class="asset-media" loading="lazy">
+                            <div class="asset-badge">IMG</div>
+                        </div>
+                        {% endif %}
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+
+                    <!-- 2. BRANDED IMAGES -->
+                    {% if brandings %}
+                    <div class="asset-section-title">Branded Assets</div>
+                    <div class="asset-grid">
+                        {% for img in brandings %}
+                        {% if img.image_file %}
+                        <div class="asset-card" data-id="{{ img.id }}" data-type="image"
+                            onclick="toggleAsset(this, '{{ img.id }}', '{{ img.image_file.url }}')">
+                            <img src="{{ img.image_file.url }}" class="asset-media" loading="lazy">
+                            <div class="asset-badge">BRAND</div>
+                        </div>
+                        {% endif %}
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+
+                    <!-- 3. GENERATED VIDEOS -->
+                    {% if videos %}
+                    <div class="asset-section-title">Generated Videos</div>
+                    <div class="asset-grid">
+                        {% for vid in videos %}
+                        {% if vid.video_file %}
+                        <div class="asset-card" data-id="{{ vid.id }}" data-type="video"
+                            onclick="toggleAsset(this, '{{ vid.id }}', '{{ vid.video_file.url }}')">
+                            <video src="{{ vid.video_file.url }}" class="asset-media" preload="metadata" muted></video>
+                            <div class="asset-badge bg-danger">VIDEO</div>
+                        </div>
+                        {% endif %}
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+
+                    <!-- 4. UPLOADS / REFERENCES -->
+                    {% if references %}
+                    <div class="asset-section-title">Uploads & References</div>
+                    <div class="asset-grid">
+                        {% for img in references %}
+                        {% if img.image_file %}
+                        <div class="asset-card" data-id="{{ img.id }}" data-type="image"
+                            onclick="toggleAsset(this, '{{ img.id }}', '{{ img.image_file.url }}')">
+                            <img src="{{ img.image_file.url }}" class="asset-media" loading="lazy">
+                            <div class="asset-badge">REF</div>
+                        </div>
+                        {% endif %}
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+
+                </div>
+            </div>
+            <div class="modal-footer">
+                <span id="selection-count" class="me-auto text-muted small">0 selected</span>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary px-4" onclick="confirmSelection()">Confirm
+                    Selection</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let pid = "{{ project.id }}";
+    let pickerTarget = "";
+    let selectedIds = [];
+    let selectedUrls = [];
+
+    const getCookie = (name) => { let v = document.cookie.match('(^|;) ?' + name + '=([^;]*)(;|$)'); return v ? v[2] : null; };
+    function setBtnLoading(id, loading) {
+        let b = document.getElementById(id);
+        if (b) {
+            if (loading) { b.disabled = true; b.innerHTML = '<span class="spinner-border spinner-border-sm"></span>'; }
+            else { b.disabled = false; b.innerHTML = (id.includes('concept') ? 'Generate' : (id.includes('blend') ? 'Blend' : 'Generate Video')); }
+        }
+    }
+
+    // --- ASSET PICKER LOGIC ---
+    function openAssetPicker(target) {
+        pickerTarget = target;
+        selectedIds = [];
+        selectedUrls = [];
+        document.querySelectorAll('.asset-card').forEach(el => el.classList.remove('selected'));
+        document.getElementById('selection-count').innerText = "0 selected";
+        new bootstrap.Modal(document.getElementById('assetModal')).show();
+    }
+
+    async function uploadNewAsset() {
+        let file = document.getElementById('asset-upload-file').files[0];
+        if (!file) return;
+        let fd = new FormData(); fd.append('project_id', pid); fd.append('file', file);
+        let res = await fetch("{% url 'api_upload_asset' %}", { method: 'POST', headers: { 'X-CSRFToken': getCookie('csrftoken') }, body: fd });
+        if (res.ok) location.reload();
+    }
+
+    function toggleAsset(el, id, url) {
+        const isMulti = (pickerTarget === 'ref' || pickerTarget === 'chat');
+
+        if (isMulti) {
+            if (selectedIds.includes(id)) {
+                selectedIds = selectedIds.filter(x => x !== id);
+                selectedUrls = selectedUrls.filter(x => x !== url);
+                el.classList.remove('selected');
+            } else {
+                selectedIds.push(id);
+                selectedUrls.push(url);
+                el.classList.add('selected');
+            }
+        } else {
+            // Single Select
+            document.querySelectorAll('.asset-card').forEach(e => e.classList.remove('selected'));
+            selectedIds = [id];
+            selectedUrls = [url];
+            el.classList.add('selected');
+        }
+        document.getElementById('selection-count').innerText = selectedIds.length + " selected";
+    }
+
+    function confirmSelection() {
+        bootstrap.Modal.getInstance(document.getElementById('assetModal')).hide();
+        if (selectedIds.length === 0) return;
+
+        // Helper to update UI based on target
+        if (pickerTarget === 'blend') {
+            document.getElementById('blend-asset-id').value = selectedIds[0];
+            document.getElementById('blend-preview').innerHTML = `<i class="fa-solid fa-check-circle me-1"></i> Asset Selected`;
+        }
+        else if (pickerTarget === 'start') {
+            document.getElementById('vid-start-id').value = selectedIds[0];
+            document.getElementById('vid-start-preview').innerHTML = `<i class="fa-solid fa-check-circle me-1"></i> Start Frame Set`;
+
+            // Sync Text Mode Optional
+            let txtInput = document.getElementById('vid-text-asset-id');
+            if (txtInput) {
+                txtInput.value = selectedIds[0];
+                document.getElementById('vid-text-preview').innerHTML = `<i class="fa-solid fa-check-circle me-1"></i> Start Frame Set`;
+            }
+        }
+        else if (pickerTarget === 'end') {
+            document.getElementById('vid-end-id').value = selectedIds[0];
+            document.getElementById('vid-end-preview').innerHTML = `<i class="fa-solid fa-check-circle me-1"></i> End Frame Set`;
+        }
+        else if (pickerTarget === 'ref') {
+            document.getElementById('vid-ref-ids').value = selectedIds.join(',');
+            document.getElementById('vid-ref-list').innerText = selectedIds.length + " assets selected";
+        }
+        else if (pickerTarget === 'chat') {
+            document.getElementById('chat-asset-ids').value = selectedIds.join(',');
+            let container = document.getElementById('chat-attachments');
+            container.style.height = "60px";
+            container.innerHTML = "";
+            selectedUrls.forEach(url => {
+                container.innerHTML += `<img src="${url}" class="rounded border bg-white" style="height: 50px; width: 50px; object-fit: cover;">`;
+            });
+        }
+    }
+
+    // --- MAIN ACTIONS ---
+    function setVidMode(m) { document.getElementById('vid-mode').value = m; }
+
+    async function runConcept() {
+        setBtnLoading('btn-concept', true);
+        try {
+            let fd = new FormData();
+            fd.append('project_id', pid);
+            fd.append('prompt', document.getElementById('p-prompt').value);
+            fd.append('model_db_id', document.getElementById('model-img').value);
+            let f = document.getElementById('p-ref-img').files[0];
+            if (f) fd.append('reference_image', f);
+            let res = await fetch("{% url 'api_concept' %}", { method: 'POST', headers: { 'X-CSRFToken': getCookie('csrftoken') }, body: fd });
+            if (res.ok) location.reload();
+        } catch (e) { console.error(e); } finally { setBtnLoading('btn-concept', false); }
+    }
+
+    async function uploadLogo() {
+        let fd = new FormData(); fd.append('project_id', pid); fd.append('logo', document.getElementById('logo-file').files[0]);
+        await fetch("{% url 'api_upload_logo' %}", { method: 'POST', headers: { 'X-CSRFToken': getCookie('csrftoken') }, body: fd });
+        alert("Logo uploaded");
+    }
+
+    async function runBlend() {
+        setBtnLoading('btn-blend', true);
+        try {
+            let res = await fetch("{% url 'api_blend' %}", {
+                method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+                body: JSON.stringify({
+                    project_id: pid, asset_id: document.getElementById('blend-asset-id').value,
+                    position: document.getElementById('blend-pos').value,
+                    model_db_id: document.getElementById('model-edit').value
+                })
+            });
+            if (res.ok) location.reload(); else alert("Select asset first");
+        } catch (e) { } finally { setBtnLoading('btn-blend', false); }
+    }
+
+    async function runVideo() {
+        setBtnLoading('btn-video', true);
+        try {
+            let fd = new FormData();
+            fd.append('project_id', pid);
+            fd.append('mode', document.getElementById('vid-mode').value);
+            fd.append('prompt', document.getElementById('vid-prompt').value);
+            fd.append('duration', document.getElementById('vid-dur').value);
+            fd.append('model_db_id', document.getElementById('model-vid').value);
+
+            let mode = document.getElementById('vid-mode').value;
+            if (mode === 'text') {
+                let txtAsset = document.getElementById('vid-text-asset-id').value;
+                if (txtAsset) fd.append('asset_id', txtAsset);
+            }
+            else if (mode === 'frames') {
+                fd.append('start_asset_id', document.getElementById('vid-start-id').value);
+                fd.append('end_asset_id', document.getElementById('vid-end-id').value);
+            }
+            else if (mode === 'reference') {
+                let refs = document.getElementById('vid-ref-ids').value.split(',');
+                refs.forEach(id => { if (id) fd.append('ref_asset_ids[]', id); });
+            }
+
+            // FIXED: Correct URL name
+            let res = await fetch("{% url 'api_generate_video' %}", { method: 'POST', headers: { 'X-CSRFToken': getCookie('csrftoken') }, body: fd });
+            if (res.ok) location.reload(); else alert("Generation failed");
+        } catch (e) { } finally { setBtnLoading('btn-video', false); }
+    }
+
+    async function sendChat() {
+        let txt = document.getElementById('chat-input').value;
+        let aids = document.getElementById('chat-asset-ids').value;
+        if (!txt && !aids) return;
+
+        let box = document.getElementById('chat-box');
+        let attachHtml = aids ? `<br><small class='text-white-50'>[Attachments]</small>` : '';
+        box.innerHTML += `<div class="mb-2 text-end"><span class="d-inline-block p-2 rounded bg-primary text-white">${txt}${attachHtml}</span></div>`;
+        document.getElementById('chat-input').value = "";
+        box.scrollTop = box.scrollHeight;
+
+        let assetIdArray = aids ? aids.split(',') : [];
+        let res = await fetch("{% url 'api_chat' %}", {
+            method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+            body: JSON.stringify({
+                project_id: pid, text: txt, model_db_id: document.getElementById('model-text').value, asset_ids: assetIdArray
+            })
+        });
+
+        document.getElementById('chat-asset-ids').value = "";
+        document.getElementById('chat-attachments').innerHTML = "";
+        document.getElementById('chat-attachments').style.height = "0px";
+
+        let data = await res.json();
+        if (data.status === 'success') {
+            box.innerHTML += `<div class="mb-2"><span class="d-inline-block p-2 rounded bg-white border">${data.response.replace(/\n/g, '<br>')}</span></div>`;
+            box.scrollTop = box.scrollHeight;
+        }
+    }
+</script>
+{% endblock %}
